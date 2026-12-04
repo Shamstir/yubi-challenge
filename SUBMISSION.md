@@ -2,7 +2,7 @@
 **Candidate Name:** Vinit Yadav  
 **Institution & Roll Identifier:** Vellore Institute of Technology, Chennai | 23BCE1767  
 **GitHub Repository Link:** https://github.com/Shamstir/yubi-challenge  
-**Target Commit Hash:** `<COMMIT_SHA>`
+**Target Commit Hash:** `c1cccf8d07b87024d8ab3d22c55de2626232f151`
 
 ## 1. Problem Definition
 Manage 50 heterogeneous client accounts over 504 trading days across calm, volatile, crash, and regime-switching markets with zero active compliance breaches and zero unsuitable trades. Core principle: **agents propose, deterministic code disposes**—no order executes without clearing a pure, fail-closed compliance gate.
