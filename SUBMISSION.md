@@ -1,43 +1,42 @@
-# Submission: Problem 5 – Autonomous Portfolio Management System
+**Submission Header:** Problem 5 – Autonomous Portfolio Management System  
+**Candidate Name:** Vinit Yadav  
+**Institution & Roll Identifier:** Vellore Institute of Technology, Chennai | 23BCE1767  
+**GitHub Repository Link:** https://github.com/Shamstir/yubi-challenge  
+**Target Commit Hash:** `ee00f7a44a956c107b83f0d5614f5d4a29af92d5`
 
-## 1. Candidate Information
-- **Candidate Name**: Vinit Yadav
-- **Institution & Roll Identifier**: Vellore Institute of Technology, Chennai | 23BCE1767
-- **GitHub Repository Link**: https://github.com/Shamstir/yubi-challenge
-- **Target Commit Hash**: `ee00f7a44a956c107b83f0d5614f5d4a29af92d5`
+## 1. Problem Definition
+Manage 50 heterogeneous client portfolios over 504 trading days across calm, volatile, crash, and regime-switching markets with zero active compliance breaches and zero unsuitable trades. The core design principle is **agents propose, deterministic code disposes**: no proposed order executes without clearing a pure, fail-closed compliance gate.
 
-## 2. Problem & Core Invariant
-This system manages 50 client accounts over a 504-trading-day (2-year) horizon across volatile and crash regimes with **zero active compliance breaches** and **zero unsuitable trades**. It enforces one core architectural invariant: **agents propose, deterministic code disposes**. No order reaches simulated execution without passing a single pure, fail-closed compliance gate (`evaluate_order`).
+## 2. Solution Approach
+1. **Declarative Configuration**: Load 25 instruments (`config/universe.yaml`), 4 risk profiles (`config/profiles.yaml`), and integer basis-point rules (`config/rules.yaml`).
+2. **Daily Lifecycle**: Mark holdings to market, log `PASSIVE_DRIFT` on market-induced breaches, run `RiskAgent` soft/cure rebalancing and `StrategyAgent` proposals through `evaluate_order()`, settle accepted orders at close via `compute_fill()`, and verify EOD cure (`DRIFT_CURED`).
+3. **End-of-Run Audit**: `audit_account()` replays every account's SHA-256 hash-chained ledger fail-closed.
+4. **Trade-off**: Cure orders remain bound by `max_daily_turnover_bps` so agents cannot bypass turnover risk controls via "cure" labels (`docs/DECISIONS.md`).
 
-## 3. System Architecture
-Code under `src/pms/` is organized into six decoupled modules:
-- `domain/`: Immutable `Portfolio` (canonical sorted `tuple[tuple[str, Position], ...]` storing exact integer `total_cost_minor`), `ROUND_HALF_EVEN` boundary quantization (`quantize_price_minor`), `assert_no_floats()`, and a shared integer `compute_fill()` close execution model (`slippage_bps`, `fee_bps`, `min_fee_minor`).
-- `market/`: `MarketDataSource` abstraction supporting seeded multi-asset `SimulatorMarketDataSource` (`Cholesky` + `PCG64` over 25 instruments across `calm`, `trending`, `high_vol`, `crash`, `regime_switch`, and `shock`), `CsvMarketDataSource` (`--market-csv`), and `--clients-file`.
-- `compliance/`: Registered declarative rule classes loaded from `config/rules.yaml` and the pure fail-closed gate (`evaluate_order`, `evaluate_batch`, `inspect_portfolio`).
-- `ledger/`: Append-only SHA-256 hash-chained `Ledger` (`ACCOUNT_INIT`, `CASH_FLOW`, `RULESET_CHANGED`, `MARK_TO_MARKET`, `PASSIVE_DRIFT`, `DRIFT_CURED`, `UNCURABLE_POSITION`, `ORDER_PROPOSED`, `ORDER_REJECTED`, `ORDER_ACCEPTED`, `ORDER_FILLED`) with fail-closed `audit_account()` verification.
-- `agents/`: `RiskAgent` (proactive soft-trigger and cure proposer), `StrategyAgent`, test-only `AdversarialAgent` and `BoundaryHuggingAgent`, and disabled-by-default `AdvisorInterface` stub.
-- `sim/`: Same-day close engine (`execute_order_at_close`), process-sharded orchestrator, and CLI (`pms`).
+## 3. User Interface
+CLI entrypoint `pms` (plus `make run`, `make demo`, `make test`, `make bench`) outputs a deterministic JSON audit summary to `stdout` and optional `--output-json`, with `--market-csv` and `--clients-file` support for custom inputs.
 
-## 4. Compliance Gate & Exact Arithmetic
-All compliance limits in `config/rules.yaml` are integer basis points (`bps`) or integers, validated at load time by `assert_no_floats()` and `_require_int_param`. Ratio rules cross-multiply integers (`value * 10_000 > nav * cap_bps`) and report normalized weight excess as exact `Fraction`. Effective limits resolve conservatively (`min` for upper caps, `max` for cash floors, tightest overlapping asset-class band, union of exclusions). Because `evaluate_order()` applies `compute_fill()` to build the hypothetical post-trade `Portfolio`, accepted orders cannot cause post-fill breaches.
+## 4. System Architecture
+Code under `src/pms/` is split across `domain/`, `market/`, `compliance/`, `ledger/`, `agents/`, and `sim/`:
+- **Exact Integer Domain**: Money is integer minor units (`int`), quantities are `int`, and `Portfolio` is a frozen dataclass storing sorted `tuple[tuple[str, Position], ...]` with exact `total_cost_minor` (`(total_cost_minor * sell_qty) // old_qty` on partial sells).
+- **Market & Execution**: `SimulatorMarketDataSource` (`Cholesky` + `PCG64`) quantizes prices once via `ROUND_HALF_EVEN`; `compute_fill()` (slippage + fees) is shared identically by `evaluate_order()` and `execute_order_at_close()`.
+- **Compliance & Ledger**: Rules cross-multiply integers (`val * 10_000 > nav * cap_bps`) with exact `Fraction` excess. Append-only SHA-256 ledgers track `ACCOUNT_INIT`, `MARK_TO_MARKET`, `PASSIVE_DRIFT`, `DRIFT_CURED`, `ORDER_*`, and `RULESET_CHANGED`.
 
-## 5. Passive Drift & Per-Rule Monotonicity
-Soft triggers at `90%` of each limit (`config/rules.yaml`) prompt `RiskAgent` rebalancing. If market moves or mid-run rule tightening cause hard breaches without a trade, `PASSIVE_DRIFT` is logged and the gate enters per-rule monotonicity cure mode: no unbreached rule may breach, no breached rule may worsen (`post_excess <= pre_excess` and no new `breached_items`), and at least one breached rule must strictly improve (`post_excess < pre_excess`). Cure orders remain subject to `DailyTurnoverRule` (`docs/DECISIONS.md`); measured time-to-cure is `0` days across all sweeps in `benchmarks/scenario_sweep.md` (`28` passive drift and `28` cured events in `high_vol` seed 1) and up to `10` days in targeted tests (`docs/DECISIONS.md`).
+## 5. Invariants
+- **Zero Floats & Fail-Closed Gate**: `assert_no_floats()` rejects floats in configs/ledgers; `evaluate_order()` applies `compute_fill()` pre-acceptance so accepted orders never cause post-fill breaches.
+- **Cure Monotonicity**: In `PASSIVE_DRIFT`, no unbreached rule may breach, no breached rule may worsen (`post_excess <= pre_excess`), and at least one improves.
+- **Verification**: 83 pytest tests (`tests/`) cover Hypothesis state machines, 11 ledger tamper attacks, boundary mutations, and an independent `Fraction` oracle (`tests/oracle.py`): **0 accepted orders the oracle deems illegal; 32 adversarial sells were legal because the client held the shares**.
 
-## 6. Ledger Integrity & Independent Oracle
-Every `ORDER_ACCEPTED` records the active `ruleset_hash`, while `MARK_TO_MARKET` remains minimal (`nav_minor`, `cash_minor`). `audit_account()` fails closed (`compliance_replay_checked=False` implies `passed=False`), verifies hash chaining, state-hash parity, cash/share conservation, unknown/mismatched `ruleset_hash`, `ORDER_FILLED` prior acceptance, and fill parity. Separately, `tests/oracle.py` re-implements all rules with naive `Fraction` arithmetic for differential verification.
+## 6. Benchmarks
+3-run medians (`seed=42`, `regime_switch`, `50` clients × `504` days, `arm64`, `OMP_NUM_THREADS=1`, hash `29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75`, `0` active violations, `benchmarks/bench_median.md`):
+- **Wall time**: `3.1437s` (1 worker), `1.7693s` (2 workers, `1.78x`), `0.9273s` (4 workers, `3.15x`).
+- **Gate latency**: in-sim (`1310` samples) `p50=72.71 us`, `p95=106.42 us`, `p99=204.73 us` (`13100.9` orders/sec); microbench `p50=52.38 us`, `p99=91.38 us` (`18388.2` orders/sec).
+- **Returns vs Buy & Hold (`benchmarks/results.md`)**: `AGGRESSIVE` `2.928%` (Sharpe `0.178`) vs `1.397%` (`0.117`); `BALANCED_GROWTH` `0.539%` vs `-0.118%`; `MODERATE` `3.816%` vs `3.338%`; `CONSERVATIVE` `6.266%` (Sharpe `1.266`) vs `6.429%` (`1.285`). All 25 sweeps cured in `0` days (`benchmarks/scenario_sweep.md`).
 
-## 7. Determinism, Parallelism & Benchmark Results
-Snapshots are computed once in the parent with `OMP_NUM_THREADS=1`, and global hashes sort per-account hashes by `client_id`. In `benchmarks/results.md` (`Python 3.12.13`, `arm64`, `seed=42`, `scenario=regime_switch`, `50` clients × `504` days, state hash `29756a75d5ac...`, `0` active violations):
-- **Wall time**: `2.9419s` (1 worker), `1.5668s` (2 workers, `1.88x`), `0.9396s` (4 workers, `3.13x`).
-- **Gate latency**: microbench `p50=52.0 us`, `p95=58.58 us`, `p99=64.34 us`, `18891.0 orders/sec`; in-simulation (`1310` samples) `p50=75.12 us`, `p95=97.8 us`, `p99=158.29 us`, `12971.4 orders/sec`.
-- **Per-profile returns (`benchmarks/results.md`)**: PMS vs Buy & Hold — `AGGRESSIVE` `2.928%` (Sharpe `0.178`, DD `17.113%`) vs `1.397%` (`0.117`, `18.703%`); `BALANCED_GROWTH` `0.539%` (`0.075`) vs `-0.118%` (`0.04`); `MODERATE` `3.816%` (`0.341`) vs `3.338%` (`0.298`); `CONSERVATIVE` `6.266%` (`1.266`) vs `6.429%` (`1.285`); Global Equal-Weight (`1/N`, 25 instruments) `6.76%` (`0.452`).
-- **500-client scale (`benchmarks/scale_500.md`)**: `26.9442s` (1 worker, `51.7` MiB parent RSS), `8.3347s` (4 workers, `3.23x`, `53.19` MiB parent / `44.61` MiB worker RSS), `291605` events (`85.495` MiB JSON), `0` active violations, hash `701ca5db27a6a94f28556182db2b4ccd8f04080b3154f469cdef086b44953ca0`.
+## 7. Trade-offs
+- **Space vs Replay**: Retaining full hash-chained ledgers in memory trades ~52 MiB RSS for instant fail-closed `audit_account()` verification without disk I/O (`benchmarks/scale_500.md`).
+- **Bottlenecks & 10x Scale**: `cProfile` (`docs/DECISIONS.md`) shows the bottleneck is the per-account-day `inspect_portfolio` sweep (about `41%` of profiled time) plus the recursive `assert_no_floats` guard (about `21%`), not the order gate. At 10x scale (`500` clients, `benchmarks/scale_500.md`), wall time is `26.9 s` (`26.9442s`) on 1 worker and `8.3 s` (`8.3347s`) on 4, with parent peak RSS about `52 MiB` (`51.7 MiB` on 1 worker, `53.19 MiB` on 4).
+- **Remediation**: Cache rule evaluations across unchanged holdings/prices and restrict `assert_no_floats()` to config/IO boundaries.
 
-## 8. Key Verification & Root-Cause Events (Bullet Skeleton)
-- **Normalized weight excess (`docs/dev_log.md`, Entry 1)**: Switched weight-rule excess from unnormalized integer cross-product delta to exact `Fraction` deviation under fee shrinkage of post-trade NAV.
-- **Universe capacity (`docs/dev_log.md`, Entry 2)**: Expanded investment-grade `AGENCY` bonds across the 25-instrument universe to satisfy `CONSERVATIVE` `4000` bps minimum bond band within `1200` bps single-position caps.
-- **Cash-starved band cure (`docs/dev_log.md`, Entry 3)**: Added non-breached donor trimming in `RiskAgent` when `cash_minor` sits near `min_cash_bps` during a hard lower-band breach.
-- **Focused cure trimming (`docs/dev_log.md`, Entry 4)**: Restricted hard `max_position_weight` cure trimming to breaching holdings rather than soft-trigger holdings.
-- **Turnover NAV parity (`docs/dev_log.md`, Entry 5)**: Unified `DailyTurnoverRule` and `tests/oracle.py` to use post-trade `nav_minor` after `BoundaryHuggingAgent` caught `CL_019` day `170` under `pre_nav`.
-- **Fail-closed audit & mutation hardening**: Deleted unused `Money` class and unused end-state `inspect_portfolio()` call; added `compliance_replay_checked`, 11 ledger tamper tests (`tests/test_ledger_tamper.py`), and parametrized `_require_int_param` / `__post_init__` bounds (`tests/test_mutation_boundaries.py`).
+## 8. AI Assistance Audit Log
+<SECTION 8 - written by candidate>

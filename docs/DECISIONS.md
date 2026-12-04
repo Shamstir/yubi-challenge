@@ -66,3 +66,19 @@ This document records explicit design choices and trade-offs for the Autonomous 
 - `Portfolio` is a `@dataclass(frozen=True)` storing `positions` as a sorted `tuple[tuple[str, Position], ...]` rather than a mutable `dict` or unpicklable `MappingProxyType`. This guarantees true immutability, hashability, and `ProcessPoolExecutor` picklability.
 - `Position` stores `total_cost_minor: int` (exact integer cost basis) rather than `avg_cost`, avoiding repeated division rounding drift across partial buys and sells. Partial sells reduce `total_cost_minor` proportionally using exact integer floor/round division (`sold_cost = (total_cost_minor * sell_qty) // old_qty`), and full exits drop the position cleanly.
 - Market snapshots for the full horizon are generated once in the parent process and passed read-only to workers; `OMP_NUM_THREADS=1` is enforced, and global state hash is the SHA-256 of per-account state hashes sorted by `client_id`, guaranteeing identical hashes for `1` vs `N` workers.
+
+---
+
+## 4. cProfile Top 5 Hotspots (1-Worker Baseline)
+
+Profiled via `cProfile` on `run_simulation(seed=42, scenario="regime_switch", num_clients=50, days=504, workers=1)` (`36,221,914` calls, `7.372s` internal / `7.998s` cumulative). Excluding the outer driver wrappers (`run_simulation`, `_worker_run_chunk`, `_simulate_single_account`), the top 5 functions by cumulative time are:
+
+| Rank | Function | Calls | `tottime` (s) | `cumtime` (s) | Share of Profiled Time |
+|---:|---|---:|---:|---:|---:|
+| 1 | `src/pms/compliance/gate.py:89(inspect_portfolio)` | 55,690 | 0.317 | 3.254 | ~40.7% of cumtime |
+| 2 | `src/pms/ledger/store.py:67(append)` | 29,180 | 0.053 | 1.596 | ~20.0% of cumtime |
+| 3 | `src/pms/domain/money.py:79(assert_no_floats)` | 1,711,290 / 149,902 | 0.852 | 1.569 | ~21.3% of total internal time (~19.6% cumtime) |
+| 4 | `src/pms/ledger/events.py:32(canonical_json)` | 87,592 | 0.033 | 1.458 | ~18.2% of cumtime |
+| 5 | `src/pms/agents/strategy.py:235(propose)` | 21,038 | 0.062 | 1.315 | ~16.4% of cumtime |
+
+- **Key finding**: The single largest bottleneck is the per-account-day `inspect_portfolio` sweep (~41% of profiled time) together with the recursive `assert_no_floats` guard (~21% of profiled time), rather than `evaluate_order` itself.
