@@ -1,10 +1,11 @@
-.PHONY: run test test-deep bench docker-run
+.PHONY: run test test-deep bench bench-scale mutation docker-run
 
 SEED ?= 42
 SCENARIO ?= regime_switch
 CLIENTS ?= 50
 DAYS ?= 504
 WORKERS ?= 4
+FILE ?= src/pms/compliance/gate.py
 
 run:
 	OMP_NUM_THREADS=1 uv run --frozen pms --seed $(SEED) --scenario $(SCENARIO) --clients $(CLIENTS) --days $(DAYS) --workers $(WORKERS)
@@ -17,6 +18,12 @@ test-deep:
 
 bench:
 	OMP_NUM_THREADS=1 uv run --frozen python -m pms.bench
+
+bench-scale:
+	OMP_NUM_THREADS=1 uv run --frozen python -m pms.bench --scale
+
+mutation:
+	OMP_NUM_THREADS=1 uv run --frozen python scripts/mutation_check.py --files $(FILE)
 
 docker-run:
 	docker build -t pms-yubi:latest .

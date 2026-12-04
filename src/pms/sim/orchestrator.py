@@ -107,6 +107,7 @@ class SimulationResult:
     total_cure_turnover_minor: int = 0
     total_uncurable_position_events: int = 0
     rejection_counts_by_code: tuple[tuple[str, int], ...] = ()
+    all_compliance_replay_checked: bool = True
 
 
 def _safe_qty_repr(qty: Any) -> int | str:
@@ -598,6 +599,9 @@ def run_simulation(
             merged_rej[k] = merged_rej.get(k, 0) + v
     wall_sec = time.perf_counter() - t_start
 
+    all_checked = all(r.audit.compliance_replay_checked for r in results)
+    assert all_checked, "Every account audit must run compliance_replay_checked=True"
+
     return SimulationResult(
         seed=seed,
         scenario=sc_name,
@@ -622,4 +626,5 @@ def run_simulation(
         total_cure_turnover_minor=sum(r.cure_turnover_minor for r in results),
         total_uncurable_position_events=sum(r.uncurable_position_events for r in results),
         rejection_counts_by_code=tuple(sorted(merged_rej.items())),
+        all_compliance_replay_checked=all_checked,
     )

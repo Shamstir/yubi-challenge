@@ -39,6 +39,7 @@ class AuditResult:
     replay_matches_live: bool
     conservation_valid: bool
     compliance_replay_valid: bool
+    compliance_replay_checked: bool
     event_count: int
     replayed_hash: str
     ledger_hash: str
@@ -217,12 +218,12 @@ def audit_account(
     initial_ruleset: RuleSet | None = None,
 ) -> AuditResult:
     """Run full independent replay, conservation, hash-chain, and compliance audit."""
-    errors: list[str] = []
+    failures: list[str] = []
     client_id = live_portfolio.client_id
 
     chain_ok, chain_err = verify_hash_chain(events)
-    if not chain_ok and chain_err:
-        errors.append(chain_err)
+    if not chain_ok:
+        failures.append(chain_err or "Hash chain verification failed")
 
     replayed: Portfolio | None = None
     replay_ok = False
@@ -232,11 +233,11 @@ def audit_account(
         replayed_hash = replayed.state_hash()
         replay_ok = replayed_hash == live_portfolio.state_hash()
         if not replay_ok:
-            errors.append(
+            failures.append(
                 f"Replay hash mismatch: replayed={replayed_hash} live={live_portfolio.state_hash()}"
             )
     except Exception as exc:
-        errors.append(f"Replay failed: {exc}")
+        failures.append(f"Replay failed: {exc}")
 
     # Conservation check: cash and shares reconcile exactly to init + cash_flows + fills
     conservation_ok = False
@@ -259,7 +260,7 @@ def audit_account(
             elif ev.event_type == EventType.ORDER_FILLED:
                 oid = p["order_id"]
                 if oid not in accepted_hashes:
-                    errors.append(f"ORDER_FILLED without ORDER_ACCEPTED for {oid}")
+                    failures.append(f"ORDER_FILLED without ORDER_ACCEPTED for {oid}")
                     fill_accepted_ok = False
                 expected_cash += p["cash_delta_minor"]
                 sym = p["symbol"]
@@ -272,21 +273,28 @@ def audit_account(
 
         actual_shares = {sym: pos.quantity for sym, pos in replayed.positions}
         if expected_cash != replayed.cash_minor:
-            errors.append(
+            failures.append(
                 f"Cash conservation failure: expected={expected_cash} actual={replayed.cash_minor}"
             )
         elif expected_shares != actual_shares:
-            errors.append(
+            failures.append(
                 f"Position conservation failure: expected={expected_shares} actual={actual_shares}"
             )
         elif any(q <= 0 for q in actual_shares.values()) or replayed.cash_minor < 0:
-            errors.append("Negative cash or non-positive position detected in final state")
+            failures.append("Negative cash or non-positive position detected in final state")
         else:
             conservation_ok = fill_accepted_ok
 
-    # Compliance re-verification on replayed ledger using market prices
-    compliance_ok = True
-    if markets_by_day is not None and (initial_ruleset is not None or rulesets_by_hash):
+    # Fail-closed compliance re-verification on replayed ledger using market prices
+    if not markets_by_day or (initial_ruleset is None and not rulesets_by_hash):
+        compliance_checked = False
+        compliance_ok = False
+        failures.append(
+            "Missing markets_by_day or ruleset inputs for fail-closed compliance replay audit"
+        )
+    else:
+        compliance_checked = True
+        compliance_ok = True
         try:
             sim_port: Portfolio | None = None
             active_ruleset = initial_ruleset
@@ -323,22 +331,34 @@ def audit_account(
                         day_symbol_shares=sim_port.day_symbol_shares,
                         active_breaches=sim_port.active_breaches,
                     )
-                elif ev.event_type == EventType.RULESET_CHANGED and rulesets_by_hash:
+                elif ev.event_type == EventType.RULESET_CHANGED:
                     new_hash = p["new_ruleset_hash"]
-                    if new_hash in rulesets_by_hash:
+                    if not rulesets_by_hash or new_hash not in rulesets_by_hash:
+                        failures.append(
+                            f"Unknown ruleset_hash {new_hash!r} in RULESET_CHANGED on day {ev.day}"
+                        )
+                        compliance_ok = False
+                    else:
                         active_ruleset = rulesets_by_hash[new_hash]
                 elif ev.event_type == EventType.ORDER_PROPOSED:
                     proposed_meta[p["order_id"]] = p
                 elif ev.event_type == EventType.ORDER_ACCEPTED and sim_port is not None:
                     oid = p["order_id"]
                     rhash = p["ruleset_hash"]
-                    rs = (
-                        rulesets_by_hash[rhash]
-                        if (rulesets_by_hash and rhash in rulesets_by_hash)
-                        else active_ruleset
-                    )
-                    if rs is None:
-                        errors.append(f"Missing ruleset for replay verification at {oid}")
+                    if active_ruleset is None:
+                        failures.append(f"Missing active ruleset for ORDER_ACCEPTED {oid}")
+                        compliance_ok = False
+                        continue
+                    if rhash != active_ruleset.ruleset_hash:
+                        failures.append(
+                            f"Mismatched/unknown ruleset_hash {rhash!r} != active {active_ruleset.ruleset_hash!r} for {oid}"
+                        )
+                        compliance_ok = False
+                        continue
+                    if rulesets_by_hash is not None and rhash not in rulesets_by_hash:
+                        failures.append(
+                            f"Unknown ruleset_hash {rhash!r} not in rulesets_by_hash for {oid}"
+                        )
                         compliance_ok = False
                         continue
                     snap = markets_by_day[ev.day]
@@ -352,10 +372,10 @@ def audit_account(
                         limit_price_minor=meta.get("limit_price_minor"),
                     )
                     decision = evaluate_order(
-                        sim_port, order, snap, profile, rs, instruments
+                        sim_port, order, snap, profile, active_ruleset, instruments
                     )
-                    if decision.status != GateStatus.ALLOW or decision.post_trade_portfolio is None:
-                        errors.append(
+                    if decision.status != GateStatus.ALLOW:
+                        failures.append(
                             f"Replay compliance rejected accepted order {oid} on day {ev.day}: {decision.reasons}"
                         )
                         compliance_ok = False
@@ -364,8 +384,8 @@ def audit_account(
                 elif ev.event_type == EventType.ORDER_FILLED and sim_port is not None:
                     oid = p["order_id"]
                     decision = accepted_decisions.pop(oid, None)
-                    if decision is None or decision.fill is None:
-                        errors.append(
+                    if decision is None:
+                        failures.append(
                             f"Compliance replay: ORDER_FILLED without valid ORDER_ACCEPTED for {oid} on day {ev.day}"
                         )
                         compliance_ok = False
@@ -381,31 +401,33 @@ def audit_account(
                         cash_delta_minor=p["cash_delta_minor"],
                     )
                     if logged_fill != decision.fill:
-                        errors.append(
+                        failures.append(
                             f"ORDER_FILLED fill mismatch for {oid} on day {ev.day}: logged={logged_fill} gate={decision.fill}"
                         )
                         compliance_ok = False
                         continue
+                    assert decision.post_trade_portfolio is not None
                     sim_port = decision.post_trade_portfolio
-            if sim_port is not None and markets_by_day and active_ruleset is not None:
+            if sim_port is not None and active_ruleset is not None:
                 last_day = max(markets_by_day)
                 inspect_portfolio(
                     sim_port, markets_by_day[last_day], profile, active_ruleset, instruments
                 )
         except Exception as exc:
-            errors.append(f"Compliance replay audit exception: {exc}")
+            failures.append(f"Compliance replay audit exception: {exc}")
             compliance_ok = False
 
     head = events[-1].event_hash if events else GENESIS_HASH
     return AuditResult(
         client_id=client_id,
-        passed=chain_ok and replay_ok and conservation_ok and compliance_ok and not errors,
+        passed=not failures,
         chain_valid=chain_ok,
         replay_matches_live=replay_ok,
         conservation_valid=conservation_ok,
         compliance_replay_valid=compliance_ok,
+        compliance_replay_checked=compliance_checked,
         event_count=len(events),
         replayed_hash=replayed_hash,
         ledger_hash=head,
-        errors=tuple(errors),
+        errors=tuple(failures),
     )

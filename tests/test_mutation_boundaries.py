@@ -12,6 +12,7 @@ from pms.compliance.rules import (
     AssetClassBandRule,
     DailyTurnoverRule,
     ExclusionsRule,
+    InstrumentTradableRule,
     LimitPriceRule,
     LiquidityAdvRule,
     LotSizeRule,
@@ -21,6 +22,7 @@ from pms.compliance.rules import (
     RuleContext,
     RuleEvaluation,
     RuleSet,
+    SuitabilityRule,
     _require_int_param,
 )
 from pms.domain.models import (
@@ -204,14 +206,152 @@ def test_zero_nav_boundaries(
     assert dec.reasons[0].code == "NON_POSITIVE_NAV"
 
     for rule in (
+        InstrumentTradableRule("it", {}),
+        LotSizeRule("ls", {}),
+        LiquidityAdvRule("la", {"max_adv_bps": 1000, "soft_trigger_bps": 9000}),
         DailyTurnoverRule("t", {"max_daily_turnover_bps": 1000, "soft_trigger_bps": 9000}),
         MinCashBufferRule("c", {"min_cash_bps": 500, "soft_trigger_bps": 9000}),
         MaxPositionWeightRule("p", {"max_position_bps": 1000, "soft_trigger_bps": 9000}),
         MaxSectorWeightRule("s", {"max_sector_bps": 2000, "soft_trigger_bps": 9000}),
         AssetClassBandRule("b", {"asset_class": "EQUITY", "min_bps": 1000, "max_bps": 5000, "soft_trigger_bps": 9000}),
     ):
-        ev = rule.evaluate(RuleContext(zero_port, default_market, moderate_profile, instruments))
-        assert ev.hard_breach is True
+        if rule.is_trade_only:
+            ev_clean = rule.evaluate(RuleContext(Portfolio("C001", 100_000), default_market, moderate_profile, instruments))
+            assert ev_clean == RuleEvaluation(rule.rule_id, False, False, 0)
+        if not rule.is_trade_only:
+            ev = rule.evaluate(RuleContext(zero_port, default_market, moderate_profile, instruments))
+            assert ev.hard_breach is True
+
+
+def test_rules_killable_boundary_mutants(
+    ruleset: RuleSet, instruments, default_market, moderate_profile
+) -> None:
+    from pms.compliance.rules import InstrumentTradableRule, SuitabilityRule
+
+    # [003] RuleEvaluation negative excess with hard_breach=False still raises ValueError
+    with pytest.raises(ValueError):
+        RuleEvaluation("r", False, False, -1)
+
+    # [009, 010] _require_int_param default minimum=0
+    assert _require_int_param({"x": 0}, "x") == 0
+    with pytest.raises(ValueError):
+        _require_int_param({"x": -1}, "x")
+
+    # [032, 041] InstrumentTradableRule and LotSizeRule on unknown symbol directly
+    p_cash = Portfolio("C001", cash_minor=100_000)
+    unk_ord = Order("u1", "C001", "UNKNOWN_XYZ", Side.BUY, 5)
+    ev_it_unk = InstrumentTradableRule("it", {}).evaluate(RuleContext(p_cash, default_market, moderate_profile, instruments, order=unk_ord))
+    assert ev_it_unk.hard_breach and ev_it_unk.excess == 1
+    ev_ls_unk = LotSizeRule("ls", {}).evaluate(RuleContext(p_cash, default_market, moderate_profile, instruments, order=unk_ord))
+    assert ev_ls_unk.hard_breach and ev_ls_unk.excess == 1
+
+    # [062] LimitPriceRule accepts exact positive boundary limit_price_minor == 1
+    lim_sell = Order("lim1", "C001", "EQ_CONS_2", Side.SELL, 5, limit_price_minor=1)
+    sell_fill = FillEstimate("EQ_CONS_2", Side.SELL, 5, 7500, 7496, 37480, 100, 37380)
+    assert not LimitPriceRule("lp", {}).evaluate(RuleContext(p_cash, default_market, moderate_profile, instruments, lim_sell, sell_fill)).hard_breach
+
+    # [084] LiquidityAdvRule allows adv == 1 when 1 share is within max_adv_bps=10000
+    mkt_adv1 = replace(default_market, adv_shares={**default_market.adv_shares, "EQ_CONS_2": 1})
+    p_adv1 = Portfolio("C001", 100_000, day_turnover_minor=0, last_trade_day=0, day_symbol_shares=(("EQ_CONS_2", 1),))
+    prof_adv100 = replace(moderate_profile, max_adv_bps=10_000)
+    ev_adv1 = LiquidityAdvRule("la", {"max_adv_bps": 10_000, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_adv1, mkt_adv1, prof_adv100, instruments, order=Order("o", "C001", "EQ_CONS_2", Side.BUY, 1))
+    )
+    assert not ev_adv1.hard_breach
+
+    # [093, 111, 115, 131, 210, 215] Soft triggers at minimal boundary eff_bps == 1 and turnover == 1
+    mkt_adv10k = replace(default_market, adv_shares={**default_market.adv_shares, "EQ_CONS_2": 10_000})
+    p_adv_s1 = Portfolio("C001", 100_000, day_turnover_minor=0, last_trade_day=0, day_symbol_shares=(("EQ_CONS_2", 1),))
+    assert LiquidityAdvRule("la1", {"max_adv_bps": 1, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_adv_s1, mkt_adv10k, replace(moderate_profile, max_adv_bps=1), instruments, order=Order("o", "C001", "EQ_CONS_2", Side.BUY, 1))
+    ).soft_trigger is True
+
+    p_to_s1 = Portfolio("C001", 1_000_000, day_turnover_minor=90, last_trade_day=0)
+    assert DailyTurnoverRule("dt1", {"max_daily_turnover_bps": 1, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_to_s1, default_market, replace(moderate_profile, max_daily_turnover_bps=1), instruments)
+    ).soft_trigger is True
+    p_to_one = Portfolio("C001", 1, day_turnover_minor=1, last_trade_day=0)
+    assert DailyTurnoverRule("dt_1", {"max_daily_turnover_bps": 10_000, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_to_one, default_market, replace(moderate_profile, max_daily_turnover_bps=10_000), instruments)
+    ).soft_trigger is True
+
+    # [131] MinCashBufferRule soft trigger when eff_bps == 1
+    p_cash_s1 = Portfolio("C001", cash_minor=1, positions=(("EQ_CONS_2", Position("EQ_CONS_2", 1, 7500)),))
+    # NAV = 7501 -> eff_bps=1 -> cash=1 >= 0.7501, 1*9000=9000 > 7501 -> use cash=1, nav=10_000 -> 1*9000 <= 10_000*1 -> soft True!
+    mkt_p10k = replace(default_market, prices_minor={**default_market.prices_minor, "EQ_CONS_2": 9_999})
+    assert MinCashBufferRule("mc1", {"min_cash_bps": 1, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_cash_s1, mkt_p10k, replace(moderate_profile, min_cash_bps=1), instruments)
+    ).soft_trigger is True
+
+    # [210, 215] AssetClassBandRule soft_upper when max_bps == 1 and soft_lower when min_bps == 1
+    mkt_1m = replace(default_market, prices_minor={**default_market.prices_minor, "GLD_ETF_1": 100})
+    p_band_s1 = Portfolio("C001", cash_minor=999_900, positions=(("GLD_ETF_1", Position("GLD_ETF_1", 1, 100)),))
+    prof_noband = replace(moderate_profile, asset_bands=())
+    assert AssetClassBandRule("bu1", {"asset_class": "GOLD", "min_bps": 0, "max_bps": 1, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_band_s1, mkt_1m, prof_noband, instruments)
+    ).soft_trigger is True
+    assert AssetClassBandRule("bl1", {"asset_class": "GOLD", "min_bps": 1, "max_bps": 100, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_band_s1, mkt_1m, prof_noband, instruments)
+    ).soft_trigger is True
+
+    # [102, 124, 142, 164, 192] nav == 1 minor unit is valid positive NAV
+    p_nav1 = Portfolio("C001", cash_minor=1)
+    assert not DailyTurnoverRule("t1", {"max_daily_turnover_bps": 1000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_nav1, default_market, moderate_profile, instruments)).hard_breach
+    assert not MinCashBufferRule("c1", {"min_cash_bps": 0, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_nav1, default_market, replace(moderate_profile, min_cash_bps=0), instruments)).hard_breach
+    assert not MaxPositionWeightRule("p1", {"max_position_bps": 1000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_nav1, default_market, moderate_profile, instruments)).hard_breach
+    assert not MaxSectorWeightRule("s1", {"max_sector_bps": 1000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_nav1, default_market, moderate_profile, instruments)).hard_breach
+    assert not AssetClassBandRule("b1", {"asset_class": "EQUITY", "min_bps": 0, "max_bps": 10000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_nav1, default_market, prof_noband, instruments)).hard_breach
+
+    # [149, 155, 169, 180, 201] 1-share position triggers MaxPositionWeight, MaxSectorWeight, AssetClassBand, plus exact total_excess == 1
+    mkt_1minor = replace(default_market, prices_minor={**default_market.prices_minor, "EQ_CONS_2": 100, "EQ_TECH_1": 1})
+    p_1sh = Portfolio("C001", cash_minor=0, positions=(("EQ_CONS_2", Position("EQ_CONS_2", 1, 100)),))
+    assert MaxPositionWeightRule("p_1sh", {"max_position_bps": 5000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_1sh, mkt_1minor, replace(moderate_profile, max_position_bps=5000), instruments)).hard_breach is True
+    assert MaxSectorWeightRule("s_1sh", {"max_sector_bps": 5000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_1sh, mkt_1minor, replace(moderate_profile, max_sector_bps=5000), instruments)).hard_breach is True
+    assert not AssetClassBandRule("b_1sh", {"asset_class": "EQUITY", "min_bps": 5000, "max_bps": 10000, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_1sh, mkt_1minor, prof_noband, instruments)).hard_breach
+
+    p_ex1 = Portfolio("C001", cash_minor=9_998, positions=(("EQ_TECH_1", Position("EQ_TECH_1", 1, 1)),))
+    assert MaxPositionWeightRule("p_ex1", {"max_position_bps": 1, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_ex1, mkt_1minor, replace(moderate_profile, max_position_bps=1), instruments)).excess == Fraction(1, 9_999 * 10_000)
+    assert MaxSectorWeightRule("s_ex1", {"max_sector_bps": 1, "soft_trigger_bps": 9000}).evaluate(RuleContext(p_ex1, mkt_1minor, replace(moderate_profile, max_sector_bps=1), instruments)).excess == Fraction(1, 9_999 * 10_000)
+
+    # [195] AssetClassBandRule invalid effective band returns hard_breach=True, excess=1
+    prof_badband = replace(moderate_profile, asset_bands=((AssetClass.EQUITY, AssetBand(0, 1000)),))
+    ev_badband = AssetClassBandRule("b_bad", {"asset_class": "EQUITY", "min_bps": 2000, "max_bps": 5000, "soft_trigger_bps": 9000}).evaluate(
+        RuleContext(p_1sh, mkt_1minor, prof_badband, instruments)
+    )
+    assert ev_badband.hard_breach and ev_badband.excess == 1
+
+    # [224, 226..228, 231, 247, 249..251, 255] 1-share/1-minor excluded & unsuitable + 0-qty skipped in breached_items
+    p_excl_1 = Portfolio(
+        "C001",
+        cash_minor=10_000,
+        positions=(
+            ("EQ_CONS_2", Position("EQ_CONS_2", 0, 0)),
+            ("EQ_TECH_1", Position("EQ_TECH_1", 1, 1)),
+        ),
+    )
+    ev_ex1 = ExclusionsRule("ex", {"excluded_symbols": ["EQ_CONS_2", "EQ_TECH_1"]}).evaluate(
+        RuleContext(p_excl_1, mkt_1minor, moderate_profile, instruments)
+    )
+    assert ev_ex1.hard_breach and ev_ex1.excess == 1 and ev_ex1.breached_items == frozenset({"EQ_TECH_1"})
+
+    ev_su1 = SuitabilityRule("su", {"default_max_risk": 1, "horizon_caps": []}).evaluate(
+        RuleContext(p_excl_1, mkt_1minor, moderate_profile, instruments)
+    )
+    assert ev_su1.hard_breach and ev_su1.excess == 1 and ev_su1.breached_items == frozenset({"EQ_TECH_1"})
+
+    # [244, 245] Non-monotonic horizon_caps sorts by pair[0] (max_horizon_exclusive), NOT pair[1]
+    suit_nonmono = SuitabilityRule(
+        "su_nm",
+        {
+            "default_max_risk": 5,
+            "horizon_caps": [
+                {"max_horizon_exclusive": 4, "max_risk": 2},
+                {"max_horizon_exclusive": 2, "max_risk": 4},
+            ],
+        },
+    )
+    assert suit_nonmono.effective_max_risk(replace(moderate_profile, horizon_years=1, risk_tolerance=5, max_risk_rating=5)) == 4
+    assert suit_nonmono.effective_max_risk(replace(moderate_profile, horizon_years=3, risk_tolerance=5, max_risk_rating=5)) == 2
 
 
 def test_exact_limit_and_excess_boundaries_for_every_rule(

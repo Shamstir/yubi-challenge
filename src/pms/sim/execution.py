@@ -28,7 +28,7 @@ def execute_order_at_close(
     """
     if not isinstance(decision, GateDecision):
         raise TypeError("execute_order_at_close requires a GateDecision")
-    if decision.status != GateStatus.ALLOW or decision.fill is None:
+    if decision.status != GateStatus.ALLOW:
         raise PermissionError(
             f"Refusing to execute non-ALLOW order {order.order_id!r}: {decision.reasons}"
         )

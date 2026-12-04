@@ -51,6 +51,10 @@ def main(argv: list[str] | None = None) -> int:
         market_csv=args.market_csv,
     )
 
+    assert all(
+        r.audit.compliance_replay_checked for r in res.account_results
+    ), "All accounts must have compliance_replay_checked=True"
+
     summary = {
         "seed": res.seed,
         "scenario": res.scenario,
@@ -68,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         "orders_proposed": res.total_orders_proposed,
         "orders_accepted": res.total_orders_accepted,
         "orders_rejected": res.total_orders_rejected,
+        "all_compliance_replay_checked": res.all_compliance_replay_checked,
         "all_audits_passed": res.all_audits_passed,
     }
     print(json.dumps(summary, indent=2))

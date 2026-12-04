@@ -17,7 +17,7 @@ This document records explicit design choices and trade-offs for the Autonomous 
 
 ### (c) Cure Orders and the Daily Turnover Cap
 - **Decision**: **Cure orders are NOT exempt** from the daily turnover cap (`max_daily_turnover_bps`), **except** that `RiskAgent` prioritizes highest-impact cures within the daily turnover budget and spreads large liquidations across consecutive days if a single-day cure would exceed the turnover or ADV cap.
-- **Rationale / Trade-off**: Keeping the turnover cap non-bypassable ensures no agent can ever label an oversized churn order as a "cure" to bypass turnover/liquidity risk controls. Time-to-cure remains bounded and measurable (typically 1–3 days under severe crashes) while preserving 100% hard-limit integrity.
+- **Rationale / Trade-off**: Keeping the turnover cap non-bypassable ensures no agent can ever label an oversized churn order as a "cure" to bypass turnover/liquidity risk controls. Measured time-to-cure is `0` days across all 25 standard scenario-seed sweeps and the 5-seed `shock` sweeps (resolved same-day during the cure pass), and up to `10` days in targeted tests constrained by severe ADV caps or multi-day halts (`tests/test_edge_cases.py`), while preserving 100% hard-limit integrity.
 
 ### (d) Does `CASH_LIKE` Count Toward the Cash Buffer?
 - **Decision**: **No.** Only settled ledger `cash_minor` counts toward `min_cash_buffer` (`cash_minor * 10000 >= nav_minor * min_cash_bps`). `CASH_LIKE` instruments (e.g., T-bill / money-market ETFs) belong to the `CASH_LIKE` asset class and are subject to `asset_class_bands`, lot sizes, and ADV limits, because they require market execution (and are subject to halt/settlement/slippage) rather than being immediately spendable settled cash.
@@ -39,6 +39,10 @@ This document records explicit design choices and trade-offs for the Autonomous 
 - `breach_start_day` (`d_start`) is the trading day a rule first enters `bod_report.hard_breaches` (start-of-day post-mark-to-market sweep, prior to that day's cure pass).
 - Resolution is evaluated at **EOD after the cure pass** on day `d_end`.
 - `time_to_cure_days = d_end - d_start`: `0` indicates same-day cure on `d_start`; `k >= 1` indicates the breach persisted across `k` EOD checkpoints before resolving on `d_start + k`.
+
+### (h) Cash Withdrawals (`CASH_FLOW` < 0) Breaching `min_cash_buffer`
+- **Current behavior**: `run_simulation()` and the `pms` CLI do not emit `CASH_FLOW` events during normal runs. When exogenous `CASH_FLOW` events appear in a ledger (e.g., custody deposits/withdrawals), `replay_ledger()` and `audit_account()` apply `cash_minor += amount_minor` unconditionally because external cash movements are custody facts rather than proposed market orders gated by `evaluate_order()`.
+- If a withdrawal reduces settled `cash_minor` below `min_cash_bps` of NAV while keeping `cash_minor >= 0`, the account enters `PASSIVE_DRIFT` on `min_cash_buffer` at the next mark-to-market compliance check; per-rule monotonicity (`cure mode`) allows only cure orders (`RiskAgent` selling holdings to restore settled cash without breaching/worsening other limits) until `min_cash_buffer` is satisfied (`DRIFT_CURED`). Any withdrawal leaving `cash_minor < 0` fails conservation in `audit_account()`.
 
 ---
 

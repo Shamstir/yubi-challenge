@@ -1,0 +1,40 @@
+{
+  "seed": 42,
+  "scenario": "regime_switch",
+  "clients": 500,
+  "days": 504,
+  "global_state_hash": "701ca5db27a6a94f28556182db2b4ccd8f04080b3154f469cdef086b44953ca0",
+  "global_ledger_digest": "a6a008ce919dd8220b48acc83a4c70d910bf4af716a4536d83aa0c68f80bebcd",
+  "total_events": 291605,
+  "ledger_json_bytes": 89647866,
+  "ledger_json_mb": 85.495,
+  "speedup_4w_vs_1w": 3.23,
+  "runs": [
+    {
+      "workers": 1,
+      "wall_time_sec": 26.9442,
+      "global_state_hash": "701ca5db27a6a94f28556182db2b4ccd8f04080b3154f469cdef086b44953ca0",
+      "global_ledger_digest": "a6a008ce919dd8220b48acc83a4c70d910bf4af716a4536d83aa0c68f80bebcd",
+      "parent_peak_rss_mb": 51.7,
+      "worker_peak_rss_mb": 0.0,
+      "total_events": 291605,
+      "orders_proposed": 13035,
+      "orders_accepted": 13035,
+      "active_violations": 0,
+      "all_audits_passed": true
+    },
+    {
+      "workers": 4,
+      "wall_time_sec": 8.3347,
+      "global_state_hash": "701ca5db27a6a94f28556182db2b4ccd8f04080b3154f469cdef086b44953ca0",
+      "global_ledger_digest": "a6a008ce919dd8220b48acc83a4c70d910bf4af716a4536d83aa0c68f80bebcd",
+      "parent_peak_rss_mb": 53.19,
+      "worker_peak_rss_mb": 44.61,
+      "total_events": 291605,
+      "orders_proposed": 13035,
+      "orders_accepted": 13035,
+      "active_violations": 0,
+      "all_audits_passed": true
+    }
+  ]
+}

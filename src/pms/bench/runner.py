@@ -6,6 +6,8 @@ import json
 import math
 import os
 import platform
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -374,6 +376,128 @@ def run_benchmarks(
 
     (out_dir / "results.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     return results
+
+
+def _measure_scale_subprocess(
+    workers: int,
+    seed: int = 42,
+    scenario: str = Scenario.REGIME_SWITCH.value,
+    num_clients: int = 500,
+    days: int = 504,
+) -> dict[str, Any]:
+    snippet = f"""
+import json, resource, sys
+from pms.sim.orchestrator import run_simulation
+
+res = run_simulation(
+    seed={seed},
+    scenario={scenario!r},
+    num_clients={num_clients},
+    days={days},
+    workers={workers},
+    rules_path="config/rules.yaml",
+    universe_path="config/universe.yaml",
+    profiles_path="config/profiles.yaml",
+)
+assert res.all_audits_passed and res.total_active_violations == 0
+assert res.all_compliance_replay_checked
+div = 1024.0 * 1024.0 if sys.platform == "darwin" else 1024.0
+parent_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / div
+child_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / div
+print(json.dumps({{
+    "workers": {workers},
+    "wall_time_sec": round(res.wall_time_sec, 4),
+    "global_state_hash": res.global_state_hash,
+    "global_ledger_digest": res.global_ledger_digest,
+    "parent_peak_rss_mb": round(parent_rss, 2),
+    "worker_peak_rss_mb": round(child_rss if {workers} > 1 else 0.0, 2),
+    "total_events": sum(r.audit.event_count for r in res.account_results),
+    "orders_proposed": res.total_orders_proposed,
+    "orders_accepted": res.total_orders_accepted,
+    "active_violations": res.total_active_violations,
+    "all_audits_passed": res.all_audits_passed,
+}}))
+"""
+    env = dict(os.environ)
+    env["OMP_NUM_THREADS"] = "1"
+    proc = subprocess.run(
+        [sys.executable, "-c", snippet],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def run_scale_benchmark(
+    seed: int = 42,
+    scenario: str = Scenario.REGIME_SWITCH.value,
+    num_clients: int = 500,
+    days: int = 504,
+    out_dir: Path = Path("benchmarks"),
+) -> dict[str, Any]:
+    """Run 500-client scale benchmark with workers=1 and 4, RSS, and serialized ledger size."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    run_w1 = _measure_scale_subprocess(1, seed=seed, scenario=scenario, num_clients=num_clients, days=days)
+    run_w4 = _measure_scale_subprocess(4, seed=seed, scenario=scenario, num_clients=num_clients, days=days)
+    assert run_w1["global_state_hash"] == run_w4["global_state_hash"]
+    assert run_w1["global_ledger_digest"] == run_w4["global_ledger_digest"]
+
+    # Measure serialized canonical ledger JSON byte size across all 500 accounts
+    res_ev = run_simulation(
+        seed=seed,
+        scenario=scenario,
+        num_clients=num_clients,
+        days=days,
+        workers=4,
+        rules_path="config/rules.yaml",
+        universe_path="config/universe.yaml",
+        profiles_path="config/profiles.yaml",
+        keep_events=True,
+    )
+    ledger_bytes = sum(
+        len(json.dumps([ev.to_dict() for ev in r.events], sort_keys=True, separators=(",", ":")).encode("utf-8"))
+        for r in res_ev.account_results
+    )
+    ledger_mb = round(ledger_bytes / (1024.0 * 1024.0), 3)
+    speedup = round(run_w1["wall_time_sec"] / run_w4["wall_time_sec"], 2)
+
+    scale_data: dict[str, Any] = {
+        "seed": seed,
+        "scenario": scenario,
+        "clients": num_clients,
+        "days": days,
+        "global_state_hash": run_w4["global_state_hash"],
+        "global_ledger_digest": run_w4["global_ledger_digest"],
+        "total_events": run_w4["total_events"],
+        "ledger_json_bytes": ledger_bytes,
+        "ledger_json_mb": ledger_mb,
+        "speedup_4w_vs_1w": speedup,
+        "runs": [run_w1, run_w4],
+    }
+
+    (out_dir / "scale_500.json").write_text(
+        json.dumps(scale_data, indent=2) + "\n", encoding="utf-8"
+    )
+    md = [
+        "# 500-Client Scale Benchmark (504 Days, regime_switch, seed=42)",
+        "",
+        f"- **Global State Hash**: `{scale_data['global_state_hash']}`",
+        f"- **Global Ledger Digest**: `{scale_data['global_ledger_digest']}`",
+        f"- **Total Ledger Events**: `{scale_data['total_events']}`",
+        f"- **Serialized Ledger Size**: `{ledger_bytes}` bytes (`{ledger_mb}` MiB)",
+        f"- **Speedup (4 workers vs 1)**: `{speedup}x`",
+        "",
+        "| Workers | Wall Time (s) | Parent Peak RSS (MiB) | Worker Peak RSS (MiB) | Active Violations | Audits Passed |",
+        "|---:|---:|---:|---:|---:|:---:|",
+    ]
+    for r in (run_w1, run_w4):
+        md.append(
+            f"| {r['workers']} | {r['wall_time_sec']} | {r['parent_peak_rss_mb']} | {r['worker_peak_rss_mb']} | {r['active_violations']} | {r['all_audits_passed']} |"
+        )
+    (out_dir / "scale_500.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    return scale_data
 
 
 if __name__ == "__main__":

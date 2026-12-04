@@ -376,6 +376,7 @@ def evaluate_batch(
     for order in orders:
         decision = evaluate_order(current, order, market, profile, ruleset, instruments)
         decisions.append(decision)
-        if decision.status == GateStatus.ALLOW and decision.post_trade_portfolio is not None:
+        if decision.status == GateStatus.ALLOW:
+            assert decision.post_trade_portfolio is not None
             current = decision.post_trade_portfolio
     return decisions, current
