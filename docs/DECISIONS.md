@@ -17,7 +17,7 @@ This document records explicit design choices and trade-offs for the Autonomous 
 
 ### (c) Cure Orders and the Daily Turnover Cap
 - **Decision**: **Cure orders are NOT exempt** from the daily turnover cap (`max_daily_turnover_bps`), **except** that `RiskAgent` prioritizes highest-impact cures within the daily turnover budget and spreads large liquidations across consecutive days if a single-day cure would exceed the turnover or ADV cap.
-- **Rationale / Trade-off**: Keeping the turnover cap non-bypassable ensures no agent can ever label an oversized churn order as a "cure" to bypass turnover/liquidity risk controls. Measured time-to-cure is `0` days across all 25 standard scenario-seed sweeps and the 5-seed `shock` sweeps (resolved same-day during the cure pass), and up to `10` days in targeted tests constrained by severe ADV caps or multi-day halts (`tests/test_edge_cases.py`), while preserving 100% hard-limit integrity.
+- **Rationale / Trade-off**: Keeping the turnover cap non-bypassable ensures no agent can ever label an oversized churn order as a "cure" to bypass turnover/liquidity risk controls. Measured time-to-cure is `0` days across all 25 standard scenario-seed sweeps and the 5-seed `shock` sweeps (resolved same-day during the cure pass), and up to `10` days in targeted tests constrained by severe ADV caps or multi-day halts (`tests/test_edge_cases.py`), with zero hard-limit violations in all sweeps.
 
 ### (d) Does `CASH_LIKE` Count Toward the Cash Buffer?
 - **Decision**: **No.** Only settled ledger `cash_minor` counts toward `min_cash_buffer` (`cash_minor * 10000 >= nav_minor * min_cash_bps`). `CASH_LIKE` instruments (e.g., T-bill / money-market ETFs) belong to the `CASH_LIKE` asset class and are subject to `asset_class_bands`, lot sizes, and ADV limits, because they require market execution (and are subject to halt/settlement/slippage) rather than being immediately spendable settled cash.
@@ -71,14 +71,16 @@ This document records explicit design choices and trade-offs for the Autonomous 
 
 ## 4. cProfile Top 5 Hotspots (1-Worker Baseline)
 
-Profiled via `cProfile` on `run_simulation(seed=42, scenario="regime_switch", num_clients=50, days=504, workers=1)` (`36,221,914` calls, `7.372s` internal / `7.998s` cumulative). Excluding the outer driver wrappers (`run_simulation`, `_worker_run_chunk`, `_simulate_single_account`), the top 5 functions by cumulative time are:
+Profiled via `cProfile` on `run_simulation(seed=42, scenario="regime_switch", num_clients=50, days=504, workers=1)` using `run_simulation`'s cumulative time (`7.998s`) as the denominator (the `cProfile` summary header's reported time is smaller than `run_simulation`'s cumulative time and is omitted here). Because cumulative times include nested callees (for example, `append` calls `canonical_json` and `assert_no_floats`), shares overlap and must not be summed.
 
-| Rank | Function | Calls | `tottime` (s) | `cumtime` (s) | Share of Profiled Time |
+Excluding the outer driver wrappers (`run_simulation`, `_worker_run_chunk`, `_simulate_single_account`), the top 5 functions by cumulative time are:
+
+| Rank | Function | Calls | `tottime` (s) | `cumtime` (s) | Share of `run_simulation` cumtime |
 |---:|---|---:|---:|---:|---:|
-| 1 | `src/pms/compliance/gate.py:89(inspect_portfolio)` | 55,690 | 0.317 | 3.254 | ~40.7% of cumtime |
-| 2 | `src/pms/ledger/store.py:67(append)` | 29,180 | 0.053 | 1.596 | ~20.0% of cumtime |
-| 3 | `src/pms/domain/money.py:79(assert_no_floats)` | 1,711,290 / 149,902 | 0.852 | 1.569 | ~21.3% of total internal time (~19.6% cumtime) |
-| 4 | `src/pms/ledger/events.py:32(canonical_json)` | 87,592 | 0.033 | 1.458 | ~18.2% of cumtime |
-| 5 | `src/pms/agents/strategy.py:235(propose)` | 21,038 | 0.062 | 1.315 | ~16.4% of cumtime |
+| 1 | `src/pms/compliance/gate.py:89(inspect_portfolio)` | 55,690 | 0.317 | 3.254 | about 41% |
+| 2 | `src/pms/ledger/store.py:67(append)` | 29,180 | 0.053 | 1.596 | about 20% |
+| 3 | `src/pms/domain/money.py:79(assert_no_floats)` | 1,711,290 / 149,902 | 0.852 | 1.569 | about 20% |
+| 4 | `src/pms/ledger/events.py:32(canonical_json)` | 87,592 | 0.033 | 1.458 | about 18% |
+| 5 | `src/pms/agents/strategy.py:235(propose)` | 21,038 | 0.062 | 1.315 | about 16% |
 
-- **Key finding**: The single largest bottleneck is the per-account-day `inspect_portfolio` sweep (~41% of profiled time) together with the recursive `assert_no_floats` guard (~21% of profiled time), rather than `evaluate_order` itself.
+- **Key finding**: The bottleneck is the per-account-day `inspect_portfolio` sweep (about 41% of profiled time) plus the recursive `assert_no_floats` guard (about 20%), not the order gate (`evaluate_order`).

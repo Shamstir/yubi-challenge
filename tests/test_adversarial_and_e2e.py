@@ -17,7 +17,11 @@ from tests.conftest import CONFIG_DIR
 from tests.oracle import naive_portfolio_breaches, oracle_should_allow
 
 
-def test_adversarial_agent_100_percent_rejected() -> None:
+def test_adversarial_agent_zero_accepted_in_high_vol() -> None:
+    """Assert high_vol seed=99 (12 clients, 60 days, adversarial_mode=True) proposes >500 adversarial orders, accepts 0 adversarial-source orders, logs 0 active violations, passes all audits, and emits no floats.
+
+    Separately, in a 6-run shock/regime_switch sweep (not this test), 32 adversarial SELLs were accepted because the clients held the shares; the independent oracle found 0 accepted orders it deems illegal.
+    """
     res = run_simulation(
         seed=99,
         scenario="high_vol",
