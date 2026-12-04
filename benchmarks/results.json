@@ -20,35 +20,35 @@
   },
   "gate_latency_in_sim": {
     "samples": 1310,
-    "p50_us": 73.19,
-    "p95_us": 173.11,
-    "p99_us": 216.86,
-    "orders_per_sec": 11913.8
+    "p50_us": 78.08,
+    "p95_us": 224.27,
+    "p99_us": 299.94,
+    "orders_per_sec": 9325.4
   },
   "gate_latency_microbench": {
     "iterations": 5000,
-    "p50_us": 53.17,
-    "p95_us": 60.09,
-    "p99_us": 99.17,
-    "orders_per_sec": 18111.6
+    "p50_us": 54.96,
+    "p95_us": 117.46,
+    "p99_us": 176.3,
+    "orders_per_sec": 15799.9
   },
   "worker_scaling": [
     {
       "workers": 1,
-      "wall_time_sec": 2.8352,
+      "wall_time_sec": 2.8485,
       "speedup": 1.0,
       "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
     },
     {
       "workers": 2,
-      "wall_time_sec": 1.5914,
-      "speedup": 1.78,
+      "wall_time_sec": 1.7001,
+      "speedup": 1.68,
       "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
     },
     {
       "workers": 4,
-      "wall_time_sec": 0.9919,
-      "speedup": 2.86,
+      "wall_time_sec": 1.3069,
+      "speedup": 2.18,
       "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
     }
   ],

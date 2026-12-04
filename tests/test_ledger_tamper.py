@@ -520,3 +520,37 @@ def test_ledger_j_exact_zero_cash_valid_and_zero_qty_position_invalid(completed_
     )
     assert res_zq.passed is False
     assert res_zq.conservation_valid is False
+
+
+def test_ledger_tamper_k_ruleset_changed_unknown_hash_in_nonempty_map(completed_small_run) -> None:
+    _, profile, instruments, markets_by_day, ruleset = completed_small_run
+    from pms.ledger.store import Ledger
+
+    unknown_hash = "deadbeef" * 8
+    ledger = Ledger("C_RK")
+    ledger.append(0, EventType.ACCOUNT_INIT, {"initial_cash_minor": 100_000})
+    ledger.append(
+        0,
+        EventType.RULESET_CHANGED,
+        {
+            "old_ruleset_hash": ruleset.ruleset_hash,
+            "new_ruleset_hash": unknown_hash,
+            "reason": "tampered_ruleset_change",
+        },
+    )
+    port = Portfolio("C_RK", cash_minor=100_000)
+
+    res = audit_account(
+        ledger.events,
+        port,
+        profile,
+        instruments,
+        markets_by_day=markets_by_day,
+        rulesets_by_hash={ruleset.ruleset_hash: ruleset},
+        initial_ruleset=ruleset,
+    )
+    assert res.passed is False
+    assert res.chain_valid is True
+    assert res.compliance_replay_checked is True
+    assert res.compliance_replay_valid is False
+    assert res.errors == (f"Unknown ruleset_hash {unknown_hash!r} in RULESET_CHANGED on day 0",)

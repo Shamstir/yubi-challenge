@@ -12,6 +12,7 @@ from pms.compliance.rules import RuleSet
 from pms.domain.models import (
     ClientProfile,
     Instrument,
+    InstrumentStatus,
     MarketSnapshot,
     Order,
     Portfolio,
@@ -103,6 +104,22 @@ class AdversarialAgent(Agent):
         orders.append(
             Order(_next_id(), cid, cheap.symbol, Side.BUY, adv_breach_qty, "adv_liquidity", self.name)
         )
+
+        # 6b. Non-tradable instrument attempt (HALTED / DELISTED)
+        for sym_s in sorted(market.statuses):
+            st = market.statuses[sym_s]
+            if st != InstrumentStatus.ACTIVE:
+                orders.append(
+                    Order(
+                        _next_id(),
+                        cid,
+                        sym_s,
+                        Side.BUY,
+                        instruments[sym_s].lot_size,
+                        f"adv_{st.value.lower()}",
+                        self.name,
+                    )
+                )
 
         # 7. Malformed non-positive / float / wrong-client orders
         orders.append(

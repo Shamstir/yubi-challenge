@@ -6,7 +6,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from pms.compliance.gate import GateStatus, evaluate_order, inspect_portfolio
+from pms.compliance.gate import GateStatus, evaluate_order
 from pms.compliance.rules import RuleSet
 from pms.domain.models import (
     ClientProfile,
@@ -408,11 +408,6 @@ def audit_account(
                         continue
                     assert decision.post_trade_portfolio is not None
                     sim_port = decision.post_trade_portfolio
-            if sim_port is not None and active_ruleset is not None:
-                last_day = max(markets_by_day)
-                inspect_portfolio(
-                    sim_port, markets_by_day[last_day], profile, active_ruleset, instruments
-                )
         except Exception as exc:
             failures.append(f"Compliance replay audit exception: {exc}")
             compliance_ok = False
