@@ -1,10 +1,10 @@
-# Submission: Problem 5 — Autonomous Portfolio Management System
+# Submission: Problem 5 – Autonomous Portfolio Management System
 
 ## 1. Candidate Information
-- **Name**: `<FULL_NAME>`
-- **Roll Number**: `<ROLL_NUMBER>`
-- **Repository URL**: `<REPO_URL>`
-- **Commit SHA**: `<COMMIT_SHA>`
+- **Candidate Name**: Vinit Yadav
+- **Institution & Roll Identifier**: Vellore Institute of Technology, Chennai | 23BCE1767
+- **GitHub Repository Link**: https://github.com/Shamstir/yubi-challenge
+- **Target Commit Hash**: `ee00f7a44a956c107b83f0d5614f5d4a29af92d5`
 
 ## 2. Problem & Core Invariant
 This system manages 50 client accounts over a 504-trading-day (2-year) horizon across volatile and crash regimes with **zero active compliance breaches** and **zero unsuitable trades**. It enforces one core architectural invariant: **agents propose, deterministic code disposes**. No order reaches simulated execution without passing a single pure, fail-closed compliance gate (`evaluate_order`).
