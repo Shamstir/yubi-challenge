@@ -1,0 +1,184 @@
+# 25-instrument multi-asset universe (prices in integer minor units; NO floats)
+instruments:
+  # Equities (12 across 6 sectors)
+  - symbol: EQ_TECH_1
+    asset_class: EQUITY
+    sector: TECH
+    risk_rating: 4
+    lot_size: 1
+    adv_shares: 50000
+    initial_price_minor: 24000
+  - symbol: EQ_TECH_2
+    asset_class: EQUITY
+    sector: TECH
+    risk_rating: 5
+    lot_size: 1
+    adv_shares: 35000
+    initial_price_minor: 18500
+  - symbol: EQ_FIN_1
+    asset_class: EQUITY
+    sector: FINANCIALS
+    risk_rating: 3
+    lot_size: 1
+    adv_shares: 60000
+    initial_price_minor: 16000
+  - symbol: EQ_FIN_2
+    asset_class: EQUITY
+    sector: FINANCIALS
+    risk_rating: 4
+    lot_size: 5
+    adv_shares: 45000
+    initial_price_minor: 8500
+  - symbol: EQ_HLTH_1
+    asset_class: EQUITY
+    sector: HEALTHCARE
+    risk_rating: 2
+    lot_size: 1
+    adv_shares: 42000
+    initial_price_minor: 21000
+  - symbol: EQ_HLTH_2
+    asset_class: EQUITY
+    sector: HEALTHCARE
+    risk_rating: 4
+    lot_size: 2
+    adv_shares: 28000
+    initial_price_minor: 14500
+  - symbol: EQ_CONS_1
+    asset_class: EQUITY
+    sector: CONSUMER
+    risk_rating: 3
+    lot_size: 1
+    adv_shares: 55000
+    initial_price_minor: 19000
+  - symbol: EQ_CONS_2
+    asset_class: EQUITY
+    sector: CONSUMER
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 65000
+    initial_price_minor: 7500
+  - symbol: EQ_ENGY_1
+    asset_class: EQUITY
+    sector: ENERGY
+    risk_rating: 4
+    lot_size: 1
+    adv_shares: 48000
+    initial_price_minor: 13500
+  - symbol: EQ_ENGY_2
+    asset_class: EQUITY
+    sector: ENERGY
+    risk_rating: 5
+    lot_size: 5
+    adv_shares: 30000
+    initial_price_minor: 9500
+  - symbol: EQ_IND_1
+    asset_class: EQUITY
+    sector: INDUSTRIALS
+    risk_rating: 3
+    lot_size: 1
+    adv_shares: 44000
+    initial_price_minor: 15500
+  - symbol: EQ_UTIL_1
+    asset_class: EQUITY
+    sector: UTILITIES
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 52000
+    initial_price_minor: 6500
+
+  # Bonds (8 across SOVEREIGN, CORPORATE_BOND, AGENCY)
+  - symbol: BD_SOV_SHORT
+    asset_class: BOND
+    sector: SOVEREIGN
+    risk_rating: 1
+    lot_size: 10
+    adv_shares: 100000
+    initial_price_minor: 10000
+  - symbol: BD_SOV_MED
+    asset_class: BOND
+    sector: SOVEREIGN
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 80000
+    initial_price_minor: 10500
+  - symbol: BD_SOV_LONG
+    asset_class: BOND
+    sector: SOVEREIGN
+    risk_rating: 3
+    lot_size: 5
+    adv_shares: 60000
+    initial_price_minor: 11200
+  - symbol: BD_CORP_IG1
+    asset_class: BOND
+    sector: CORPORATE_BOND
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 55000
+    initial_price_minor: 10200
+  - symbol: BD_CORP_IG2
+    asset_class: BOND
+    sector: CORPORATE_BOND
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 50000
+    initial_price_minor: 9800
+  - symbol: BD_CORP_HY1
+    asset_class: BOND
+    sector: CORPORATE_BOND
+    risk_rating: 4
+    lot_size: 10
+    adv_shares: 35000
+    initial_price_minor: 9200
+  - symbol: BD_AGNC_1
+    asset_class: BOND
+    sector: AGENCY
+    risk_rating: 1
+    lot_size: 5
+    adv_shares: 75000
+    initial_price_minor: 10100
+  - symbol: BD_AGNC_2
+    asset_class: BOND
+    sector: AGENCY
+    risk_rating: 2
+    lot_size: 5
+    adv_shares: 65000
+    initial_price_minor: 9900
+
+  # Gold (2)
+  - symbol: GLD_ETF_1
+    asset_class: GOLD
+    sector: PRECIOUS_METALS
+    risk_rating: 2
+    lot_size: 1
+    adv_shares: 70000
+    initial_price_minor: 6200
+  - symbol: GLD_ETF_2
+    asset_class: GOLD
+    sector: PRECIOUS_METALS
+    risk_rating: 3
+    lot_size: 5
+    adv_shares: 45000
+    initial_price_minor: 5800
+
+  # Cash-like (3)
+  - symbol: CSH_TBILL_1
+    asset_class: CASH_LIKE
+    sector: MONEY_MARKET
+    risk_rating: 1
+    lot_size: 10
+    adv_shares: 150000
+    initial_price_minor: 10000
+  - symbol: CSH_LIQ_1
+    asset_class: CASH_LIKE
+    sector: MONEY_MARKET
+    risk_rating: 1
+    lot_size: 10
+    adv_shares: 140000
+    initial_price_minor: 10050
+  - symbol: CSH_OVRN_1
+    asset_class: CASH_LIKE
+    sector: MONEY_MARKET
+    risk_rating: 1
+    lot_size: 10
+    adv_shares: 120000
+    initial_price_minor: 10020

@@ -1,0 +1,61 @@
+# Risk profile templates (all ratios in integer bps; NO floats)
+profiles:
+  CONSERVATIVE:
+    risk_tolerance: 2
+    horizon_years: 2
+    min_cash_bps: 800
+    max_position_bps: 1200
+    max_sector_bps: 3000
+    max_daily_turnover_bps: 1500
+    max_adv_bps: 800
+    max_risk_rating: 2
+    asset_bands:
+      EQUITY: { min_bps: 1000, max_bps: 3000 }
+      BOND: { min_bps: 4000, max_bps: 7500 }
+      GOLD: { min_bps: 0, max_bps: 1500 }
+      CASH_LIKE: { min_bps: 500, max_bps: 3500 }
+
+  MODERATE:
+    risk_tolerance: 3
+    horizon_years: 5
+    min_cash_bps: 500
+    max_position_bps: 1400
+    max_sector_bps: 3200
+    max_daily_turnover_bps: 1800
+    max_adv_bps: 900
+    max_risk_rating: 3
+    asset_bands:
+      EQUITY: { min_bps: 3500, max_bps: 6000 }
+      BOND: { min_bps: 2000, max_bps: 5000 }
+      GOLD: { min_bps: 0, max_bps: 2000 }
+      CASH_LIKE: { min_bps: 0, max_bps: 2500 }
+
+  BALANCED_GROWTH:
+    risk_tolerance: 4
+    horizon_years: 7
+    min_cash_bps: 400
+    max_position_bps: 1500
+    max_sector_bps: 3500
+    max_daily_turnover_bps: 2000
+    max_adv_bps: 1000
+    max_risk_rating: 4
+    asset_bands:
+      EQUITY: { min_bps: 5000, max_bps: 7500 }
+      BOND: { min_bps: 1000, max_bps: 3500 }
+      GOLD: { min_bps: 0, max_bps: 2000 }
+      CASH_LIKE: { min_bps: 0, max_bps: 2000 }
+
+  AGGRESSIVE:
+    risk_tolerance: 5
+    horizon_years: 10
+    min_cash_bps: 300
+    max_position_bps: 1500
+    max_sector_bps: 3500
+    max_daily_turnover_bps: 2000
+    max_adv_bps: 1000
+    max_risk_rating: 5
+    asset_bands:
+      EQUITY: { min_bps: 6500, max_bps: 8500 }
+      BOND: { min_bps: 0, max_bps: 2500 }
+      GOLD: { min_bps: 0, max_bps: 1500 }
+      CASH_LIKE: { min_bps: 0, max_bps: 1500 }

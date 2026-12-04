@@ -1,0 +1,109 @@
+# Declarative Compliance RuleSet (all limits in integer basis points or integers; NO floats)
+version: 1
+execution:
+  slippage_bps: 5
+  fee_bps: 10
+  min_fee_minor: 100
+
+rules:
+  - id: no_shorting
+    type: no_shorting
+    params: {}
+
+  - id: no_negative_cash
+    type: no_negative_cash
+    params: {}
+
+  - id: instrument_tradable
+    type: instrument_tradable
+    params: {}
+
+  - id: lot_size
+    type: lot_size
+    params: {}
+
+  - id: limit_price
+    type: limit_price
+    params: {}
+
+  - id: liquidity_adv
+    type: liquidity_adv
+    params:
+      max_adv_bps: 1000
+      soft_trigger_bps: 9000
+
+  - id: daily_turnover
+    type: daily_turnover
+    params:
+      max_daily_turnover_bps: 2000
+      soft_trigger_bps: 9000
+
+  - id: min_cash_buffer
+    type: min_cash_buffer
+    params:
+      min_cash_bps: 300
+      soft_trigger_bps: 9000
+
+  - id: max_position_weight
+    type: max_position_weight
+    params:
+      max_position_bps: 1500
+      soft_trigger_bps: 9000
+
+  - id: max_sector_weight
+    type: max_sector_weight
+    params:
+      max_sector_bps: 3500
+      soft_trigger_bps: 9000
+
+  - id: band_equity
+    type: asset_class_band
+    params:
+      asset_class: EQUITY
+      min_bps: 0
+      max_bps: 8500
+      soft_trigger_bps: 9000
+
+  - id: band_bond
+    type: asset_class_band
+    params:
+      asset_class: BOND
+      min_bps: 0
+      max_bps: 8500
+      soft_trigger_bps: 9000
+
+  - id: band_gold
+    type: asset_class_band
+    params:
+      asset_class: GOLD
+      min_bps: 0
+      max_bps: 3000
+      soft_trigger_bps: 9000
+
+  - id: band_cash_like
+    type: asset_class_band
+    params:
+      asset_class: CASH_LIKE
+      min_bps: 0
+      max_bps: 5000
+      soft_trigger_bps: 9000
+
+  - id: exclusions
+    type: exclusions
+    params:
+      excluded_sectors: []
+      excluded_symbols: []
+
+  - id: suitability
+    type: suitability
+    params:
+      # Map min horizon_years threshold -> max allowed instrument risk_rating (1..5)
+      # Interpreted as: if profile.horizon_years < threshold, cap at max_risk
+      horizon_caps:
+        - max_horizon_exclusive: 2
+          max_risk: 2
+        - max_horizon_exclusive: 4
+          max_risk: 3
+        - max_horizon_exclusive: 7
+          max_risk: 4
+      default_max_risk: 5

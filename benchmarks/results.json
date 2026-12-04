@@ -1,0 +1,186 @@
+{
+  "environment": {
+    "python_version": "3.12.13",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "omp_num_threads": "1",
+    "seed": 42,
+    "scenario": "regime_switch",
+    "clients": 50,
+    "days": 504
+  },
+  "integrity": {
+    "active_violations": 0,
+    "passive_drift_events": 0,
+    "drift_cured_events": 0,
+    "all_audits_passed": true,
+    "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75",
+    "global_ledger_digest": "9590a3d21406221b1c79d06885d20a3d824b500b1bd99b27bbfc7b0a18c36ff2"
+  },
+  "gate_latency_in_sim": {
+    "samples": 1310,
+    "p50_us": 161.4,
+    "p95_us": 393.68,
+    "p99_us": 563.16,
+    "orders_per_sec": 5214.3
+  },
+  "gate_latency_microbench": {
+    "iterations": 5000,
+    "p50_us": 124.71,
+    "p95_us": 225.25,
+    "p99_us": 415.04,
+    "orders_per_sec": 7136.4
+  },
+  "worker_scaling": [
+    {
+      "workers": 1,
+      "wall_time_sec": 3.4979,
+      "speedup": 1.0,
+      "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
+    },
+    {
+      "workers": 2,
+      "wall_time_sec": 1.9673,
+      "speedup": 1.78,
+      "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
+    },
+    {
+      "workers": 4,
+      "wall_time_sec": 1.2628,
+      "speedup": 2.77,
+      "global_state_hash": "29756a75d5ace14dd89ed9b048a961c53904736be7bd541684d3f101a03a8f75"
+    }
+  ],
+  "profile_performance": {
+    "AGGRESSIVE": {
+      "count": 12,
+      "pms_strategy": {
+        "total_return_pct": 2.928,
+        "ann_return_pct": 1.453,
+        "ann_vol_pct": 12.101,
+        "max_drawdown_pct": 17.113,
+        "sharpe": 0.178,
+        "turnover_pct": 14.882,
+        "fees_pct": 0.016
+      },
+      "buy_and_hold": {
+        "total_return_pct": 1.397,
+        "ann_return_pct": 0.694,
+        "ann_vol_pct": 12.627,
+        "max_drawdown_pct": 18.703,
+        "sharpe": 0.117,
+        "turnover_pct": 0.0,
+        "fees_pct": 0.0
+      },
+      "equal_weight": {
+        "total_return_pct": 6.52,
+        "ann_return_pct": 3.213,
+        "ann_vol_pct": 7.7,
+        "max_drawdown_pct": 10.778,
+        "sharpe": 0.448,
+        "turnover_pct": 167.356,
+        "fees_pct": 0.167
+      }
+    },
+    "BALANCED_GROWTH": {
+      "count": 17,
+      "pms_strategy": {
+        "total_return_pct": 0.539,
+        "ann_return_pct": 0.269,
+        "ann_vol_pct": 9.125,
+        "max_drawdown_pct": 13.819,
+        "sharpe": 0.075,
+        "turnover_pct": 26.071,
+        "fees_pct": 0.026
+      },
+      "buy_and_hold": {
+        "total_return_pct": -0.118,
+        "ann_return_pct": -0.059,
+        "ann_vol_pct": 9.194,
+        "max_drawdown_pct": 14.053,
+        "sharpe": 0.04,
+        "turnover_pct": 0.0,
+        "fees_pct": 0.0
+      },
+      "equal_weight": {
+        "total_return_pct": 4.317,
+        "ann_return_pct": 2.139,
+        "ann_vol_pct": 6.528,
+        "max_drawdown_pct": 9.102,
+        "sharpe": 0.357,
+        "turnover_pct": 158.834,
+        "fees_pct": 0.159
+      }
+    },
+    "CONSERVATIVE": {
+      "count": 11,
+      "pms_strategy": {
+        "total_return_pct": 6.266,
+        "ann_return_pct": 3.092,
+        "ann_vol_pct": 2.43,
+        "max_drawdown_pct": 3.168,
+        "sharpe": 1.266,
+        "turnover_pct": 22.769,
+        "fees_pct": 0.023
+      },
+      "buy_and_hold": {
+        "total_return_pct": 6.429,
+        "ann_return_pct": 3.168,
+        "ann_vol_pct": 2.45,
+        "max_drawdown_pct": 3.066,
+        "sharpe": 1.285,
+        "turnover_pct": 0.0,
+        "fees_pct": 0.0
+      },
+      "equal_weight": {
+        "total_return_pct": 6.215,
+        "ann_return_pct": 3.067,
+        "ann_vol_pct": 3.176,
+        "max_drawdown_pct": 4.123,
+        "sharpe": 0.967,
+        "turnover_pct": 118.084,
+        "fees_pct": 0.118
+      }
+    },
+    "MODERATE": {
+      "count": 10,
+      "pms_strategy": {
+        "total_return_pct": 3.816,
+        "ann_return_pct": 1.893,
+        "ann_vol_pct": 6.038,
+        "max_drawdown_pct": 10.079,
+        "sharpe": 0.341,
+        "turnover_pct": 20.584,
+        "fees_pct": 0.021
+      },
+      "buy_and_hold": {
+        "total_return_pct": 3.338,
+        "ann_return_pct": 1.659,
+        "ann_vol_pct": 6.153,
+        "max_drawdown_pct": 10.664,
+        "sharpe": 0.298,
+        "turnover_pct": 0.0,
+        "fees_pct": 0.0
+      },
+      "equal_weight": {
+        "total_return_pct": 6.685,
+        "ann_return_pct": 3.295,
+        "ann_vol_pct": 4.634,
+        "max_drawdown_pct": 6.796,
+        "sharpe": 0.723,
+        "turnover_pct": 138.881,
+        "fees_pct": 0.139
+      }
+    }
+  },
+  "equal_weight_baseline": {
+    "total_return_pct": 6.76,
+    "ann_return_pct": 3.33,
+    "ann_vol_pct": 7.96,
+    "max_drawdown_pct": 11.07,
+    "sharpe": 0.452,
+    "turnover_pct": 170.8,
+    "fees_pct": 0.171
+  }
+}

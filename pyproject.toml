@@ -1,0 +1,30 @@
+[project]
+name = "pms"
+version = "0.1.0"
+description = "Autonomous Portfolio Management System with deterministic compliance gate and hash-chained ledger"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy==2.5.5",
+    "pyyaml==6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.170.27",
+]
+
+[project.scripts]
+pms = "pms.sim.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pms"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
