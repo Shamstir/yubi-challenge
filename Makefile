@@ -1,4 +1,4 @@
-.PHONY: run test test-deep bench bench-scale mutation docker-run
+.PHONY: run demo test test-deep bench bench-scale mutation docker-run
 
 SEED ?= 42
 SCENARIO ?= regime_switch
@@ -9,6 +9,9 @@ FILE ?= src/pms/compliance/gate.py
 
 run:
 	OMP_NUM_THREADS=1 uv run --frozen pms --seed $(SEED) --scenario $(SCENARIO) --clients $(CLIENTS) --days $(DAYS) --workers $(WORKERS)
+
+demo:
+	OMP_NUM_THREADS=1 uv run --frozen pms --seed $(SEED) --scenario shock --clients $(CLIENTS) --days $(DAYS) --workers $(WORKERS)
 
 test:
 	OMP_NUM_THREADS=1 uv run --frozen pytest -v

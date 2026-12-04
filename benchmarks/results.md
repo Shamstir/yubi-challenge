@@ -11,15 +11,15 @@
 ## Compliance Gate Latency & Throughput
 | Benchmark | Samples | p50 (us) | p95 (us) | p99 (us) | Throughput (orders/sec) |
 |---|---:|---:|---:|---:|---:|
-| In-Simulation Gate | 1310 | 78.08 | 224.27 | 299.94 | 9325.4 |
-| Isolated Microbench | 5000 | 54.96 | 117.46 | 176.3 | 15799.9 |
+| In-Simulation Gate | 1310 | 75.12 | 97.8 | 158.29 | 12971.4 |
+| Isolated Microbench | 5000 | 52.0 | 58.58 | 64.34 | 18891.0 |
 
 ## Full-Run Wall Time & Parallel Scaling (50 Clients x 504 Days)
 | Workers | Wall Time (s) | Speedup vs 1 Worker | Global State Hash Match |
 |---:|---:|---:|:---:|
-| 1 | 2.8485 | 1.0x | `29756a75d5ac...` |
-| 2 | 1.7001 | 1.68x | `29756a75d5ac...` |
-| 4 | 1.3069 | 2.18x | `29756a75d5ac...` |
+| 1 | 2.9419 | 1.0x | `29756a75d5ac...` |
+| 2 | 1.5668 | 1.88x | `29756a75d5ac...` |
+| 4 | 0.9396 | 3.13x | `29756a75d5ac...` |
 
 ## Per-Risk-Profile Performance vs. Baselines (`rf = 0.0`)
 | Profile / Baseline | Count | Total Ret (%) | Ann Ret (%) | Ann Vol (%) | Max DD (%) | Sharpe | Turnover (%) | Fees (%) |
